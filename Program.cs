@@ -3,10 +3,8 @@ using ClickSambo.API.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = "Server=localhost,1433;Database=ClickSamboDb;User Id=sa;Password=ClickSambo123!;TrustServerCertificate=True;";
-
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddControllers();
 
