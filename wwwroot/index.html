@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>ClickSambo - Ürün Yönetimi</title>
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <link rel="stylesheet" href="https://cdn3.devexpress.com/jslib/24.1.3/css/dx.light.css">
+    <script src="https://cdn3.devexpress.com/jslib/24.1.3/js/dx.all.js"></script>
+    <style>
+        body { padding: 20px; font-family: Arial, sans-serif; background-color: #f9f9f9; }
+        .header-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        h2 { margin: 0; color: #333; }
+    </style>
+</head>
+<body class="dx-viewport">
+
+    <div class="header-container">
+        <h2>Ürün Listesi</h2>
+        <div id="new-product-button"></div>
+    </div>
+
+    <div id="gridContainer"></div>
+
+    <div id="popupContainer">
+        <div id="formContainer"></div>
+    </div>
+
+    <script>
+        $(function() {
+            const apiUrl = "/api/products";
+
+            // DevExpress büyük harfle düzeltildi
+            const store = new DevExpress.data.CustomStore({
+                key: "id",
+                load: function() {
+                    return $.getJSON(apiUrl);
+                },
+                insert: function(values) {
+                    return $.ajax({
+                        url: apiUrl,
+                        method: "POST",
+                        contentType: "application/json",
+                        data: JSON.stringify(values)
+                    });
+                }
+            });
+
+            const dataGrid = $("#gridContainer").dxDataGrid({
+                dataSource: store,
+                columns: [
+                    { dataField: "id", caption: "ID", width: 70, allowEditing: false },
+                    { dataField: "name", caption: "Ürün Adı" },
+                    { dataField: "price", caption: "Fiyat", format: "fixedPoint" },
+                    { dataField: "stock", caption: "Stok Adedi" }
+                ],
+                filterRow: { visible: true },
+                searchPanel: { visible: true },
+                sorting: { mode: "multiple" },
+                paging: { pageSize: 5 },
+                pager: {
+                    showPageSizeSelector: true,
+                    allowedPageSizes: [5, 10, 20],
+                    showInfo: true
+                },
+                showBorders: true
+            }).dxDataGrid("instance");
+
+            const popup = $("#popupContainer").dxPopup({
+                title: "Yeni Ürün Ekle",
+                width: 450,
+                height: "auto",
+                visible: false,
+                contentTemplate: function(contentElement) {
+                    const formContainer = $("<div>").appendTo(contentElement).dxForm({
+                        formData: { name: "", price: 0, stock: 0 },
+                        items: [
+                            { dataField: "name", label: { text: "Ürün Adı" }, validationRules: [{ type: "required", message: "Ad zorunludur" }] },
+                            { dataField: "price", editorType: "dxNumberBox", label: { text: "Fiyat" } },
+                            { dataField: "stock", editorType: "dxNumberBox", label: { text: "Stok" } },
+                            {
+                                itemType: "button",
+                                horizontalAlignment: "right",
+                                buttonOptions: {
+                                    text: "Kaydet",
+                                    type: "success",
+                                    useSubmitBehavior: true,
+                                    onClick: function() {
+                                        const formData = formContainer.dxForm("instance").option("formData");
+                                        store.insert(formData).done(function() {
+                                            dataGrid.refresh();
+                                            popup.hide();
+                                        }).fail(function() {
+                                            alert("Kayıt sırasında bir hata oluştu.");
+                                        });
+                                    }
+                                }
+                            }
+                        ]
+                    });
+                }
+            }).dxPopup("instance");
+
+            $("#new-product-button").dxButton({
+                text: "Yeni Ürün Ekle",
+                type: "default",
+                icon: "plus",
+                onClick: function() {
+                    popup.show();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
