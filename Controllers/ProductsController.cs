@@ -1,16 +1,23 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ClickSambo.API.Data;
 using ClickSambo.API.Models;
-using ClickSambo.API.DTOs;
 
 namespace ClickSambo.API.Controllers
 {
-    [ApiController]
     [Route("api/[controller]")]
+    [ApiController]
+    [Authorize]
     public class ProductsController : ControllerBase
     {
         private readonly AppDbContext _context;
+
+        public class ProductInputModel
+        {
+            public string Name { get; set; } = string.Empty;
+            public decimal Price { get; set; }
+        }
 
         public ProductsController(AppDbContext context)
         {
@@ -18,42 +25,54 @@ namespace ClickSambo.API.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        [Authorize(Roles = "Admin,ApiUser")]
+        public async Task<IActionResult> GetProducts()
         {
             var products = await _context.Products.ToListAsync();
             return Ok(products);
         }
 
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> CreateProduct([FromBody] ProductInputModel model)
         {
-            var product = await _context.Products.FindAsync(id);
-            if (product == null)
+            var product = new Product
             {
-                return NotFound(new { message = "Ürün bulunamadı!" });
-            }
+                Name = model.Name,
+                Price = model.Price
+            };
+
+            _context.Products.Add(product);
+            await _context.SaveChangesAsync();
             return Ok(product);
         }
 
-        [HttpPost]
-        public async Task<IActionResult> Create([FromBody] ProductCreateDto dto)
+        [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> UpdateProduct(int id, [FromBody] ProductInputModel model)
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
+            var product = await _context.Products.FindAsync(id);
+            if (product == null)
+                return NotFound("Ürün bulunamadı.");
 
-            var newProduct = new Product
-            {
-                Name = dto.Name,
-                Price = dto.Price,
-                Stock = dto.Stock
-            };
+            product.Name = model.Name;
+            product.Price = model.Price;
 
-            await _context.Products.AddAsync(newProduct);
             await _context.SaveChangesAsync();
+            return Ok(product);
+        }
 
-            return CreatedAtAction(nameof(GetById), new { id = newProduct.Id }, newProduct);
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteProduct(int id)
+        {
+            var product = await _context.Products.FindAsync(id);
+            if (product == null)
+                return NotFound("Ürün bulunamadı.");
+
+            _context.Products.Remove(product);
+            await _context.SaveChangesAsync();
+            return Ok("Ürün başarıyla silindi.");
         }
     }
 }
